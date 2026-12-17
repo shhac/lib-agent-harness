@@ -292,3 +292,14 @@ hand, which should precede relying on a new agy:
 
 That command runs agy only inside the edge. Run unconfined, agy's updater
 replaces its own installed binary even with AGY_CLI_DISABLE_AUTO_UPDATE=1.
+
+Rechecked 2026-12-17 against agy 1.5.32 (binary SHA-256
+`1eb7aa7b5e2129b4a4996fef0f45466c6e371a3745833c6e1a222c8116b4c2c5`), Codex
+0.177.4 and Claude Code 2.1.351 and 2.1.346, macOS, installed-CLI canary.
+Codex and Claude passed unchanged. agy 1.5.32 was refused with
+`edge_confinement_failed`: it now writes `bin/agentapi` through
+`bin/.agentapi.<random>.tmp` and a rename, the temporary was not writable, and
+agy answered the canary's command with a failure to write it instead of the
+boundary script's output. `bin/.agentapi.` is now a writable state name, as
+`bin/agentapi` already was; the canary then passes, including the refusal of a
+planted `bin/webm_encoder`. No real Gemini key was used.

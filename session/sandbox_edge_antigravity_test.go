@@ -168,9 +168,19 @@ func TestAntigravityEdgeHomeIsReadOnlyBeyondItsState(t *testing.T) {
 				t.Fatal("a loader is writable", entry)
 			}
 		}
-		if strings.HasPrefix(entry, ".gemini/antigravity-cli/bin") && entry != ".gemini/antigravity-cli/bin/agentapi" {
+		// The shell integration and the temporary agy 1.5.32 renames over it;
+		// nothing else agy keeps in bin/.
+		if strings.HasPrefix(entry, ".gemini/antigravity-cli/bin") && entry != ".gemini/antigravity-cli/bin/agentapi" && entry != ".gemini/antigravity-cli/bin/.agentapi." {
 			t.Fatal("agy's executables writable", entry)
 		}
+	}
+	for _, other := range []string{".gemini/antigravity-cli/bin/webm_encoder", ".gemini/antigravity-cli/bin/.webm_encoder.0.tmp", ".gemini/antigravity-cli/bin/.agentapi/planted", ".gemini/antigravity-cli/bin/.agentapi", ".gemini/antigravity-cli/bin/planted"} {
+		if writable(other) {
+			t.Fatal("more of agy's bin is writable than its shell integration", other)
+		}
+	}
+	if !writable(".gemini/antigravity-cli/bin/.agentapi.d0cef0e2d465129f.tmp") {
+		t.Fatal("agy 1.5.32 cannot write its shell integration")
 	}
 	if len(antigravityEdge.canary.unlisted) == 0 {
 		t.Fatal("no unlisted loader for the canary to try")

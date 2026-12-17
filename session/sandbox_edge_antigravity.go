@@ -22,6 +22,13 @@ package session
 //     Sandbox.Loopback.
 //   - An API-key login runs only in request-review, where a command needs a
 //     permissions.allow rule: without one agy denies it and carries on.
+//
+// Rechecked against agy 1.5.32 with the installed-CLI canary:
+//
+//   - agy writes its shell integration, bin/agentapi, through a temporary
+//     named .agentapi.<random>.tmp beside it, where 1.4.12 wrote it in
+//     place. With that name refused every command fails before it starts,
+//     so the temporary is writable too; nothing else in bin/ is.
 
 import (
 	"context"
@@ -71,6 +78,8 @@ var antigravityEdge = &edgeEngine{
 		// planted copy never outlives the next command. The rest of bin/,
 		// including the encoder it installs, stays read-only.
 		".gemini/antigravity-cli/bin/agentapi",
+		// agy 1.5.32 writes it as .agentapi.<random>.tmp and renames it over.
+		".gemini/antigravity-cli/bin/.agentapi.",
 	},
 	standalone: true,
 	readFiles:  []string{antigravityCABundle},
