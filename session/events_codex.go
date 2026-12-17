@@ -247,24 +247,31 @@ func (s *Session) codexTurnCompleted(t *Turn, p map[string]json.RawMessage) {
 }
 
 // codexErrors is the app-server's CodexErrorInfo vocabulary (codex-cli
-// 0.159.0, codex app-server generate-ts): the code each kind is published as,
-// and its cause. A kind that carries the status of the provider request that
-// failed is explained by that status instead. The error's message is provider
-// prose and is never read. An internal server error is a 500, which may follow
-// the upstream having acted, so it is not called unavailable (see
-// apihttp.StatusCause).
+// 0.177.4, codex app-server generate-json-schema): the code each kind is
+// published as, and its cause. A plain kind is a string and an object kind is
+// an object with that kind as its one key. An object kind that carries the
+// status of the provider request that failed is explained by that status
+// instead. The error's message is provider prose and is never read. An
+// internal server error is a 500, which may follow the upstream having acted,
+// so it is not called unavailable (see apihttp.StatusCause).
 var codexErrors = map[string]struct {
 	code   string
 	cause  harness.Cause
-	status bool
+	object bool
 }{
 	"contextWindowExceeded":          {"context_window_exceeded", harness.CauseContextLimit, false},
 	"sessionBudgetExceeded":          {"session_budget_exceeded", harness.CauseUnknown, false},
 	"usageLimitExceeded":             {"usage_limit_exceeded", harness.CauseQuotaExhausted, false},
+	"apiKeySpendLimitExceeded":       {"api_key_spend_limit_exceeded", harness.CauseQuotaExhausted, false},
+	"projectSpendLimitExceeded":      {"project_spend_limit_exceeded", harness.CauseQuotaExhausted, false},
+	"organizationSpendLimitExceeded": {"organization_spend_limit_exceeded", harness.CauseQuotaExhausted, false},
 	"rateLimitExceeded":              {"rate_limit_exceeded", harness.CauseRateLimited, false},
 	"flexUnavailable":                {"flex_unavailable", harness.CauseUnavailable, false},
 	"serverOverloaded":               {"server_overloaded", harness.CauseOverloaded, false},
+	"modelNotFound":                  {"model_not_found", harness.CauseModelUnavailable, false},
+	"policyCapacityUnavailable":      {"policy_capacity_unavailable", harness.CauseUnavailable, false},
 	"cyberPolicy":                    {"cyber_policy", harness.CauseContentFiltered, false},
+	"bioPolicy":                      {"bio_policy", harness.CauseContentFiltered, false},
 	"misalignmentPolicyViolation":    {"misalignment_policy_violation", harness.CauseContentFiltered, false},
 	"tooManyDenials":                 {"too_many_denials", harness.CauseUnknown, false},
 	"internalServerError":            {"internal_server_error", harness.CauseUnknown, false},
@@ -273,15 +280,17 @@ var codexErrors = map[string]struct {
 	"threadRollbackFailed":           {"thread_rollback_failed", harness.CauseUnknown, false},
 	"sandboxError":                   {"sandbox_error", harness.CauseUnknown, false},
 	"other":                          {"other", harness.CauseUnknown, false},
+	"inferenceHookDenied":            {"inference_hook_denied", harness.CausePermissionDenied, false},
 	"httpConnectionFailed":           {"http_connection_failed", harness.CauseUnknown, true},
 	"responseStreamConnectionFailed": {"response_stream_connection_failed", harness.CauseUnknown, true},
 	"responseStreamDisconnected":     {"response_stream_disconnected", harness.CauseUnknown, true},
 	"responseTooManyFailedAttempts":  {"response_too_many_failed_attempts", harness.CauseUnknown, true},
+	// Carries the kind of turn that could not be steered, not a status.
+	"activeTurnNotSteerable": {"active_turn_not_steerable", harness.CauseUnknown, true},
 }
 
 // codexTurnFailure reads a failed turn's CodexErrorInfo, or is nil when it
-// names nothing this library knows. A plain kind is a string; a kind carrying
-// a status is an object with that kind as its one key.
+// names nothing this library knows.
 func codexTurnFailure(info json.RawMessage) *TurnError {
 	var name string
 	var variant map[string]struct {
@@ -296,7 +305,7 @@ func codexTurnFailure(info json.RawMessage) *TurnError {
 		}
 	}
 	kind, known := codexErrors[name]
-	if !known || kind.status != (variant != nil) {
+	if !known || kind.object != (variant != nil) {
 		return nil
 	}
 	cause := kind.cause
