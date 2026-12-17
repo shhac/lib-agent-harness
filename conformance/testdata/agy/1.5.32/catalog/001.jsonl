@@ -1,0 +1,5 @@
+{"cli":"agy","version":"1.5.32","argv":["--output-format","json","models"],"stdin":"pipe","recorded":"2026-12-17","goos":"darwin"}
+{"eof":true}
+{"err":"Fetching available models..."}
+{"out":{"conversation_id":"","status":"SUCCESS","response":"gemini-4-hydrogen-high\tGemini 4 Hydrogen (High)\ngemini-4-hydrogen-xhigh\tGemini 4 Hydrogen (XHigh)\ngemini-4-hydrogen-medium\tGemini 4 Hydrogen (Medium)\ngemini-4-hydrogen-low\tGemini 4 Hydrogen (Low)\n","duration_seconds":0,"num_turns":0,"usage":{"input_tokens":0,"output_tokens":0,"thinking_tokens":0,"cache_read_tokens":0,"total_tokens":0},"command":{"name":"models","data":{"models":[{"id":"gemini-4-hydrogen-high","label":"Gemini 4 Hydrogen (High)"},{"id":"gemini-4-hydrogen-xhigh","label":"Gemini 4 Hydrogen (XHigh)"},{"id":"gemini-4-hydrogen-medium","label":"Gemini 4 Hydrogen (Medium)"},{"id":"gemini-4-hydrogen-low","label":"Gemini 4 Hydrogen (Low)"}]}}}}
+{"exit":0}

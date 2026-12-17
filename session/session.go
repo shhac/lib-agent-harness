@@ -56,6 +56,7 @@ type Session struct {
 	commandCodeConfigured bool
 	commandCodeEarly      struct{ session, mode string }
 	antigravityInit       chan antigravityInitState
+	antigravityStarted    bool
 	// removeSkillFiles removes the private plugin this launch wrote, once
 	// the session is over.
 	removeSkillFiles func()

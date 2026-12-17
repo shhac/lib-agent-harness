@@ -60,8 +60,16 @@ func runAntigravityFixture() int {
 			record("resume", value)
 			if value == "agy-conv-1" {
 				convID = value
+			} else if strings.HasPrefix(value, "agy-conv-refused") {
+				// agy 1.5.32 refuses a conversation it does not hold, naming it.
+				named := value
+				if value == "agy-conv-refused-unnamed" {
+					named = ""
+				}
+				_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"event": "result", "result": map[string]any{"conversation_id": named, "status": "ERROR", "response": "", "error": "secret prose", "num_turns": 0, "finished_reason": "error"}})
+				return 1
 			} else {
-				// agy creates a fresh conversation when the requested ID does not exist.
+				// agy 1.4 creates a fresh conversation when the requested ID does not exist.
 				convID = "agy-conv-fresh"
 			}
 		}
@@ -371,6 +379,38 @@ func TestAntigravityOpenStartsFreshWhenTheConversationIsGone(t *testing.T) {
 	defer s.Close()
 	if opened.Fresh != FreshUnavailable || s.Ref().ID != "agy-conv-1" {
 		t.Fatalf("%+v %+v", opened, s.Ref())
+	}
+}
+
+// agy 1.5.32 refuses a resume of a conversation it does not hold: a failed
+// result naming that conversation, then exit 1, with no init. A failed result
+// naming no conversation is what a logged-out agy writes, and says nothing
+// about the conversation.
+func TestAntigravityRefusedResumeIsGoneOnlyWhenItNamesTheConversation(t *testing.T) {
+	o, _ := antigravityFixtureOptions(t)
+	ctx := testContext(t)
+	n, err := normalize(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone := reference(n, "agy-conv-refused")
+	_, err = Resume(ctx, o, gone)
+	if !errors.Is(err, errConversationGone) || !errors.Is(err, ErrRejected) || strings.Contains(err.Error(), "secret") {
+		t.Fatalf("a refused conversation was not reported gone: %v", err)
+	}
+	s, opened, err := Open(ctx, o, &gone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opened.Fresh != FreshUnavailable || s.Ref().ID != "agy-conv-1" {
+		t.Fatalf("%+v %+v", opened, s.Ref())
+	}
+	s.Close()
+
+	unnamed := reference(n, "agy-conv-refused-unnamed")
+	_, err = Resume(ctx, o, unnamed)
+	if err == nil || errors.Is(err, errConversationGone) || !errors.Is(err, ErrTransport) || strings.Contains(err.Error(), "secret") {
+		t.Fatalf("a failure naming no conversation was read as a gone one: %v", err)
 	}
 }
 

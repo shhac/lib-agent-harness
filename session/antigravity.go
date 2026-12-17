@@ -21,6 +21,15 @@ package session
 //   - Each user turn is sent as `{"event":"user","message":{"content":...}}`
 //     and streams `step_update` events followed by a terminal `result` event.
 //
+// Rechecked against agy 1.5.32:
+//
+//   - `--conversation=<id>` naming a conversation agy does not have is now
+//     refused, before agy looks for a login: no `init`, one `result` with
+//     status ERROR whose `conversation_id` is the ID asked for, and exit
+//     status 1. That echoed ID is what marks the conversation as gone. A
+//     logged-out agy fails with an empty `conversation_id`, whether or not it
+//     holds the conversation, so it is never mistaken for one.
+//
 // Rechecked against agy 1.4.2:
 //
 //   - `--mode` accepts accept-edits, auto and plan. Its default, which `init`
@@ -109,7 +118,10 @@ type antigravityInitState struct {
 	conversationID string
 	model          string
 	permissionMode string
-	err            error
+	// refused is the conversation agy named in a result that ended startup
+	// before any init.
+	refused string
+	err     error
 }
 
 func parseAntigravityInit(m map[string]json.RawMessage) antigravityInitState {
@@ -130,6 +142,21 @@ func parseAntigravityInit(m map[string]json.RawMessage) antigravityInitState {
 	}
 }
 
+// antigravityStartupRefusal reads the conversation a failed result names. The
+// result's error is agy's prose and is never read.
+func antigravityStartupRefusal(m map[string]json.RawMessage) (string, bool) {
+	var r struct {
+		Result *struct {
+			ConversationID string `json:"conversation_id"`
+			Status         string `json:"status"`
+		} `json:"result"`
+	}
+	if json.Unmarshal(mustMarshal(m), &r) != nil || r.Result == nil || r.Result.Status != "ERROR" || r.Result.ConversationID == "" {
+		return "", false
+	}
+	return r.Result.ConversationID, true
+}
+
 func (s *Session) antigravityInitChan() chan antigravityInitState {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -139,12 +166,30 @@ func (s *Session) antigravityInitChan() chan antigravityInitState {
 	return s.antigravityInit
 }
 
+// observeAntigravityInit takes agy's init, and a failed result that arrives
+// in its place. A result after init belongs to a turn and is left to it.
 func (s *Session) observeAntigravityInit(m map[string]json.RawMessage) bool {
-	if str(m, "event") != "init" {
+	state, startup := antigravityInitState{}, false
+	switch str(m, "event") {
+	case "init":
+		state, startup = parseAntigravityInit(m), true
+	case "result":
+		s.mu.Lock()
+		started := s.antigravityStarted
+		s.mu.Unlock()
+		if started {
+			return false
+		}
+		state.refused, startup = antigravityStartupRefusal(m)
+	}
+	if !startup {
 		return false
 	}
+	s.mu.Lock()
+	s.antigravityStarted = true
+	s.mu.Unlock()
 	select {
-	case s.antigravityInitChan() <- parseAntigravityInit(m):
+	case s.antigravityInitChan() <- state:
 	default:
 	}
 	return true
@@ -165,6 +210,18 @@ func (s *Session) initializeAntigravity(ctx context.Context, resume bool) error 
 	s.mu.Lock()
 	expectedID := s.ref.ID
 	s.mu.Unlock()
+	if state.refused != "" {
+		if resume && state.refused == expectedID {
+			return fmt.Errorf("%w: %w", errConversationGone, ErrRejected)
+		}
+		// Any other startup refusal is explained by how the harness exits.
+		select {
+		case <-s.done:
+			return s.transportFailure()
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 	if resume && state.conversationID != expectedID {
 		return fmt.Errorf("%w: %w", errConversationGone, ErrRejected)
 	}

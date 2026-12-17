@@ -85,8 +85,9 @@ func TestAntigravitySessionTurn(t *testing.T) {
 	})
 }
 
-// agy answers a resume of a conversation it does not hold by starting a new
-// one, which the session reports rather than carrying on in.
+// A resume of a conversation agy does not hold is reported, never carried on
+// in another: agy 1.4 answers by starting a new one, and agy 1.5.32 refuses
+// it by name and exits.
 func TestAntigravityResumeOfAnUnknownConversation(t *testing.T) {
 	scenario(t, agy, "resume-unknown", func(t *testing.T, p harness.Provider, tape *cassette.Tape) {
 		o := agySession(t, p, tape)

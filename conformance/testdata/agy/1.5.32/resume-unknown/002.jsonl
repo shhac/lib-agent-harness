@@ -1,0 +1,3 @@
+{"cli":"agy","version":"1.5.32","argv":["-p=","--input-format=stream-json","--output-format=stream-json","--conversation=00000000-0000-4000-8000-000000000000"],"stdin":"pipe","recorded":"2026-12-17","goos":"darwin"}
+{"err":"error: conversation \"00000000-0000-4000-8000-000000000000\" not found"}
+{"out":{"event":"result","result":{"conversation_id":"00000000-0000-4000-8000-000000000000","status":"ERROR","response":"","error":"conversation \"00000000-0000-4000-8000-000000000000\" not found","duration_seconds":0.000051833,"num_turns":0,"usage":{"input_tokens":0,"output_tokens":0,"thinking_tokens":0,"cache_read_tokens":0,"total_tokens":0},"finished_reason":"error"}}}
